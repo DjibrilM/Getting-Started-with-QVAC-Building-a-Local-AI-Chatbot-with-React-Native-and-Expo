@@ -1,19 +1,41 @@
-import { Text } from "@/components/ui/text";
-import { Stack } from "expo-router";
-import { KeyboardAvoidingView } from "react-native";
+import { getModels } from "@/lib/services/models.service";
+import { useQuery } from "@tanstack/react-query";
+import { Stack, useRouter } from "expo-router";
+import { useEffect } from "react";
+import { KeyboardAvoidingView, Text, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
+  const router = useRouter();
   const { top } = useSafeAreaInsets();
   const headerHeight = top + 44;
+
+  const { data: models, isLoading } = useQuery({
+    queryKey: ["models"],
+    queryFn: getModels,
+  });
+
+  useEffect(() => {
+    if (models && models.length < 1) {
+      router.replace("/models_download");
+    }
+  }, [models]);
+
+  if (isLoading) {
+    return (
+      <View className="flex-1 justify-center items-center">
+        <Text className="text-white">Loading....</Text>
+      </View>
+    );
+  }
+
   return (
-    <>
-      <Stack.Screen
-        options={{
-          headerTitle: "Home",
-        }}
-      />
+    <Stack.Screen
+      options={{
+        headerTitle: "Home",
+      }}
+    >
       <KeyboardAvoidingView
         behavior="padding"
         keyboardVerticalOffset={headerHeight}
@@ -23,6 +45,6 @@ export default function HomeScreen() {
           <Text className="text-center py-4 text-white">Hello world</Text>
         </ScrollView>
       </KeyboardAvoidingView>
-    </>
+    </Stack.Screen>
   );
 }
