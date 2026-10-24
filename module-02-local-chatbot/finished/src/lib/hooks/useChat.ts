@@ -6,6 +6,7 @@ import {
   VERBOSITY,
 } from "@qvac/sdk";
 import { useReducer, useRef } from "react";
+import { isExpoGo } from "../constant";
 import { Message, ModelElementType } from "../types/shared";
 
 interface States {
@@ -14,13 +15,14 @@ interface States {
   messages: Message[];
 }
 
+type Action = Partial<States> | ((prev: States) => Partial<States>);
+
 const SYSTEM_PROMPT =
   "You are QVAC, a helpful and knowledgeable AI assistant. You answer questions clearly and concisely.";
-type Action = Partial<States> | ((prev: States) => Partial<States>);
 
 const useChat = () => {
   const currentRequestId = useRef("");
-  const [{ model, messages, isGenerating }, dispatch] = useReducer(
+  const [{ model, isGenerating, messages }, dispatch] = useReducer(
     (prev: States, next: Action) => {
       const nextStates = typeof next === "function" ? next(prev) : next;
 
@@ -34,25 +36,35 @@ const useChat = () => {
   );
 
   const setModel = (model: ModelElementType) => dispatch({ model });
+
   const handleQuery = async (query: string) => {
-    if (!model) return alert("No model selected!");
+    if (isExpoGo) {
+      alert(
+        "Local AI inference requires a Development Build (npx expo run:ios or press 's' in terminal). Expo Go cannot execute native C++ models.",
+      );
+      return;
+    }
+    if (!model) return alert("No model selected");
     let loadedModelId = "";
 
     try {
       dispatch({ isGenerating: true });
-
-      const timestamp = Date.now();
       const userMessage: Message = {
-        id: `${timestamp}-user`,
-        role: "user",
         content: query,
+        role: "user",
+        id: Date.now().toString(),
       };
 
       const assistantMessage: Message = {
-        id: `${timestamp}-assistant`,
-        role: "assistant",
         content: "",
+        role: "assistant",
+        id: (Date.now() + 1).toString(),
       };
+
+      dispatch((prev) => ({
+        ...prev,
+        messages: [...prev.messages, userMessage, assistantMessage],
+      }));
 
       const conversation = [
         { role: "system", content: SYSTEM_PROMPT },
@@ -60,17 +72,16 @@ const useChat = () => {
         { role: "user", content: query },
       ];
 
-      dispatch((prev) => ({
-        ...prev,
-        messages: [...prev.messages, userMessage, assistantMessage],
-      }));
       loadedModelId = await loadModel({
         modelType: "llamacpp-completion",
         modelSrc: {
-          name: model.name,
-          registrySource: model.registrySource,
-          registryPath: model.registryPath,
           src: `registry://${model.registrySource}/${model.registryPath}`,
+          name: model.name,
+          modelId: model.modelId,
+          registryPath: model.registryPath,
+          registrySource: model.registrySource,
+          expectedSize: model.expectedSize,
+          addon: model.addon,
         },
         modelConfig: {
           device: "gpu",
@@ -78,6 +89,8 @@ const useChat = () => {
           verbosity: VERBOSITY.ERROR,
         },
       });
+
+      console.log("Model loaded successfully");
 
       const result = completion({
         modelId: loadedModelId,
@@ -90,10 +103,10 @@ const useChat = () => {
       for await (const chunk of result.tokenStream) {
         dispatch((prev) => ({
           ...prev,
-          messages: prev.messages.map((message) =>
-            message.id === assistantMessage.id
-              ? { ...message, content: message.content + chunk }
-              : message,
+          messages: prev.messages.map((m) =>
+            m.id === assistantMessage.id
+              ? { ...m, content: m.content + chunk }
+              : m,
           ),
         }));
       }
@@ -101,6 +114,7 @@ const useChat = () => {
       dispatch({ isGenerating: false });
     } catch (error) {
       console.log(error);
+      alert("Oops Something went wrong");
     } finally {
       if (loadedModelId) unloadModel({ modelId: loadedModelId });
       currentRequestId.current = "";
@@ -108,11 +122,12 @@ const useChat = () => {
   };
 
   const abortQuery = () => {
-    cancel({ requestId: currentRequestId.current });
-    dispatch({ isGenerating: false });
+    if (currentRequestId.current) {
+      cancel({ requestId: currentRequestId.current });
+      dispatch({ isGenerating: false });
+    }
   };
 
-  return { setModel, handleQuery, abortQuery, isGenerating, messages };
+  return { setModel, model, messages, isGenerating, handleQuery, abortQuery };
 };
-
 export default useChat;

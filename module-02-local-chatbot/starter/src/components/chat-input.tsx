@@ -4,9 +4,9 @@ import {
   Keyboard,
   Platform,
   TextInput,
-  TouchableHighlight,
   useColorScheme,
   View,
+  TouchableHighlight,
 } from "react-native";
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -84,18 +84,18 @@ const ChatInput = ({
         <View className="flex-row items-center h-[34px] gap-1">
           {isGenerating ? (
             <TouchableHighlight
-              className="size-[34px] items-center justify-center bg-white rounded-full"
+              className="size-[34px] items-center justify-center"
               onPress={onAbort}
             >
-              <Ionicons name="stop-circle" size={32} color={"black"} />
+              <Ionicons name="stop-circle" size={32} color={textColor} />
             </TouchableHighlight>
           ) : (
             hasContent && (
               <TouchableHighlight
-                className="size-[34px] bg-white rounded-full items-center justify-center"
+                className="size-[34px] items-center justify-center"
                 onPress={isGenerating ? onAbort : onSend}
               >
-                <Ionicons name="arrow-up-circle" size={32} color={"black"} />
+                <Ionicons name="arrow-up-circle" size={32} color={textColor} />
               </TouchableHighlight>
             )
           )}
